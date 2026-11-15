@@ -38,6 +38,8 @@ function vanish.on(player)
 		number = 0xFF00FF,
 		style = 3,
 	})
+	player:set_properties({visual_size = {x = 0, y = 0}})
+
 end
 
 function vanish.off(player)
@@ -68,6 +70,7 @@ function vanish.off(player)
 
 	vanish.vanished[player_name] = nil
 	vanish.old_armor_groups[player_name] = nil
+	player:set_properties({visual_size = {x = 1, y = 1}})
 end
 
 core.register_privilege("vanish", "Allows to make players invisible")

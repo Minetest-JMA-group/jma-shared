@@ -79,40 +79,54 @@ core.register_on_leaveplayer(function(player)
 end)
 
 core.register_chatcommand("vanish", {
-	description = "Toggle invisibility",
+	params = "[player]",
+	description = "Make yourself or another player invisible",
 	privs = {vanish = true},
-	func = function(player_name)
-		local player = core.get_player_by_name(player_name)
+	func = function(player_name, param)
+		local target_name = (param or ""):match("^%s*(.-)%s*$")
+		if target_name == "" then target_name = player_name end
+		local player = core.get_player_by_name(target_name)
 
 		if not player then
 			return false, "Player is not online."
 		end
 
-		if vanish.vanished[player_name] then
-			return false, "You are already vanished. Use /unvanish first."
+		if vanish.vanished[target_name] then
+			return false, target_name == player_name
+				and "You are already vanished. Use /unvanish first."
+				or target_name .. " is already vanished."
 		end
 
 		vanish.on(player)
-		return true, "You are now vanished."
+		return true, target_name == player_name
+			and "You are now vanished." or target_name .. " is now vanished."
 	end
 })
 
 core.register_chatcommand("unvanish", {
-	description = "Toggle visibility",
+	params = "[player]",
+	description = "Make yourself or another player visible again",
 	privs = {vanish = true},
-	func = function(player_name)
-		local player = core.get_player_by_name(player_name)
+	func = function(player_name, param)
+		local target_name = (param or ""):match("^%s*(.-)%s*$")
+		if target_name == "" then target_name = player_name end
+		local player = core.get_player_by_name(target_name)
 
 		if not player then
 			return false, "Player is not online."
 		end
 
-		if not vanish.vanished[player_name] then
-			return false, "You are not vanished."
+		if not vanish.vanished[target_name] then
+			return false, target_name == player_name
+				and "You are not vanished." or target_name .. " is not vanished."
 		end
 
 		vanish.off(player)
-		return true, "You are now visible."
+		if target_name ~= player_name then
+			core.chat_send_player(target_name, "You are now visible.")
+		end
+		return true, target_name == player_name
+			and "You are now visible." or target_name .. " is now visible."
 	end
 })
 

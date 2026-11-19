@@ -1,26 +1,26 @@
 local hud_ids = {}
+local old_immortal = {}
 
 vanish = {}
 vanish.vanished = {}
-vanish.old_armor_groups = {}
 
 local has_mcl_potions = core.global_exists("mcl_potions")
 
 function vanish.on(player)
 	local player_name = player:get_player_name()
 
-	if not core.get_player_by_name(player_name) then
+	if vanish.vanished[player_name] or not core.get_player_by_name(player_name) then
 		return
 	end
 
 	vanish.vanished[player_name] = true
-	vanish.old_armor_groups[player_name] = player:get_armor_groups()
+	local armor_groups = player:get_armor_groups()
+	old_immortal[player_name] = armor_groups.immortal
 
 	player:override_day_night_ratio(1)
 	player:set_observers({})
 	player:set_hp(5000)
 
-	local armor_groups = table.copy(vanish.old_armor_groups[player_name])
 	armor_groups.immortal = 1
 	player:set_armor_groups(armor_groups)
 
@@ -54,12 +54,11 @@ function vanish.off(player)
 		mcl_potions.clear_effect(player, "invisibility")
 	end
 
-	local old_armor_groups = vanish.old_armor_groups[player_name]
-	if old_armor_groups then
-		player:set_armor_groups(old_armor_groups)
-	else
-		player:set_armor_groups({fleshy = 100})
-	end
+	-- CTF can change fleshy when spawn immunity expires while vanished.
+	-- Restore only the group owned by vanish, preserving the game's current armor.
+	local armor_groups = player:get_armor_groups()
+	armor_groups.immortal = old_immortal[player_name]
+	player:set_armor_groups(armor_groups)
 
 	if hud_ids[player_name] then
 		player:hud_remove(hud_ids[player_name])
@@ -67,7 +66,7 @@ function vanish.off(player)
 	end
 
 	vanish.vanished[player_name] = nil
-	vanish.old_armor_groups[player_name] = nil
+	old_immortal[player_name] = nil
 end
 
 core.register_privilege("vanish", "Allows to make players invisible")
@@ -75,7 +74,7 @@ core.register_privilege("vanish", "Allows to make players invisible")
 core.register_on_leaveplayer(function(player)
 	local player_name = player:get_player_name()
 	vanish.vanished[player_name] = nil
-	vanish.old_armor_groups[player_name] = nil
+	old_immortal[player_name] = nil
 	hud_ids[player_name] = nil
 end)
 

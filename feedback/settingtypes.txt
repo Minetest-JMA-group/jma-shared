@@ -1,0 +1,5 @@
+# Directory where feedback files are appended, one file per player.
+feedback_path (Directory to save feedbacks in) string
+
+# Players below this total playtime (in seconds) cannot send feedback.
+feedback_min_playtime (Minimum playtime required to send feedback) int 0

@@ -5,20 +5,6 @@ local retention = {}
 local common = recorder_common
 local suffixes = {"", "-wal", "-shm"}
 
-local function size(path)
-	local total = 0
-	for _, suffix in ipairs(suffixes) do
-		local file = io.open(path .. suffix, "rb")
-		if file then
-			local bytes = file:seek("end")
-			file:close()
-			if not bytes then return nil end
-			total = total + bytes
-		end
-	end
-	return total
-end
-
 -- Convert filename UTC start time directly, independent of local time/DST.
 local function started_at(name)
 	local stamp = name:match("%-(%d%d%d%d%d%d%d%dT%d%d%d%d%d%dZ)%.sqlite$")
@@ -37,14 +23,39 @@ local function started_at(name)
 	return epoch, tonumber(name:match("Z%-(%d+)%.sqlite$")) or 1
 end
 
-local function identity(path)
+local function sidecar_size(path)
+	if core.statx then
+		local info = core.statx(path, STATX_SIZE)
+		if info then return info.size end
+		return 0
+	end
 	local file = io.open(path, "rb")
-	if not file then return false end
-	local header = file:read(72)
+	if not file then return 0 end
+	local bytes = file:seek("end")
 	file:close()
+	return bytes
+end
+
+-- Validate the recording and, only when needed, measure it and its sidecars.
+local function inspect(path, with_size)
+	local file = io.open(path, "rb")
+	if not file then return nil end
+	local header = file:read(72)
 	-- SQLite's big-endian application_id at byte 69 identifies recorder files.
-	return header and #header == 72 and header:sub(1, 16) == "SQLite format 3\0"
+	local valid = header and #header == 72 and header:sub(1, 16) == "SQLite format 3\0"
 		and header:sub(69, 72) == "JMAR"
+	local bytes = 0
+	if valid and with_size then bytes = file:seek("end") end
+	file:close()
+	if not valid or not bytes then return nil end
+	if with_size then
+		for i = 2, #suffixes do
+			local amount = sidecar_size(path .. suffixes[i])
+			if not amount then return nil end
+			bytes = bytes + amount
+		end
+	end
+	return bytes
 end
 
 local function normalized(path)
@@ -85,8 +96,8 @@ function retention.prune(now)
 	for _, name in ipairs(core.get_dir_list(dir, false) or {}) do
 		local path = dir .. "/" .. name
 		local timestamp, sequence = started_at(name)
-		if timestamp and identity(path) then
-			local amount = size(path)
+		if timestamp then
+			local amount = inspect(path, size_limit > 0)
 			if amount then
 				files[#files + 1] = {
 					path = path, started = timestamp, bytes = amount, sequence = sequence,

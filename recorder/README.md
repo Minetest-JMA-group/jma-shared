@@ -69,6 +69,11 @@ Only the current recording directory is managed. Files need the recorder SQLite
 identity and generated timestamped name; unrelated files and recordings renamed
 outside that format are untouched. Deletion failures are logged.
 
+Each candidate database is opened once to validate its header. When a size limit
+is enabled, that same handle is used to measure the database, and `core.statx`
+queries its WAL/SHM sizes. Engines without `core.statx` use open/seek/close for
+sidecars instead. Age/count-only cleanup skips all size queries.
+
 ## Tests
 
 Run `./run-tests.sh` for all suites, or a mod's `tests/run_tests.sh`. Tests use a

@@ -299,6 +299,19 @@ function M.new(opts)
 		if opts.print_logs then print(("[log] %s %s"):format(tostring(level), tostring(message))) end
 	end
 
+	-- The engine's metadata API does not open sidecars through Lua's io table.
+	STATX_SIZE = 0x200
+	local open = io.open
+	core.statx = function(path, mask)
+		assert(mask == STATX_SIZE, "mock statx only supports STATX_SIZE")
+		local file, err = open(path, "rb")
+		if not file then return nil, err end
+		local size, seek_err = file:seek("end")
+		file:close()
+		if not size then return nil, seek_err end
+		return {size = size}
+	end
+
 	core.settings = {}
 	function core.settings.get(self, key) return mock.settings[key] end
 	function core.settings.set(self, key, value) mock.settings[key] = value end

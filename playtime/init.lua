@@ -88,7 +88,7 @@ function playtime.get_registration_time(name)
 	return 0
 end
 
-ccore.register_chatcommand("regtime", {
+core.register_chatcommand("regtime", {
 	description = "Get registration time",
 	params = "[playername]",
 	func = function(name, param)

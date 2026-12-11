@@ -88,14 +88,16 @@ function playtime.get_registration_time(name)
 	return 0
 end
 
-core.register_chatcommand("regtime", {
+ccore.register_chatcommand("regtime", {
 	description = "Get registration time",
-	params = "<playername>",
-	privs = {server = true},
+	params = "[playername]",
 	func = function(name, param)
 		local target_name = param:trim()
 		if target_name == "" then
-			return false, "No player name provided"
+			target_name = name
+		elseif name ~= target_name and not core.check_player_privs(name, { server = true }) then
+			return false,
+			"You do not have permission to see other players' registration time"
 		end
 
 		if not core.player_exists(target_name) then
@@ -148,7 +150,7 @@ core.register_chatcommand("transfer_playtime", {
     privs = {server = true},
     func = function(name, param)
         local source_name, dest_name = param:match("^(%S+)%s+(%S+)$")
-        
+
         if not source_name or not dest_name then
             return false, "Usage: /transfer_playtime <source> <destination>"
         end
@@ -158,7 +160,7 @@ core.register_chatcommand("transfer_playtime", {
         end
 
         local time_to_transfer = playtime.get_total_playtime(source_name)
-        
+
         if time_to_transfer <= 0 then
             return false, "Source player has no playtime to transfer"
         end
@@ -178,10 +180,10 @@ core.register_chatcommand("transfer_playtime", {
             current[source_name] = os.time()
         end
 
-        core.log("action", "[playtime] " .. name .. " transferred " .. time_to_transfer .. 
+        core.log("action", "[playtime] " .. name .. " transferred " .. time_to_transfer ..
             "s from " .. source_name .. " to " .. dest_name)
 
-        return true, "Transferred " .. playtime.seconds_to_clock(time_to_transfer) .. 
+        return true, "Transferred " .. playtime.seconds_to_clock(time_to_transfer) ..
             " from " .. source_name .. " to " .. dest_name .. "."
     end,
 })

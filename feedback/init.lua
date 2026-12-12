@@ -148,7 +148,7 @@ core.register_chatcommand("feedback", {
 			FORMNAME,
 			"formspec_version[4]size[6.6,8]"
 				.. "box[0,0;6.6,8;#000000BB]"
-				.. "textarea[0.2,0.6;6,6;feedback;Feedback;Your feedback here]"
+				.. "textarea[0.2,0.6;6,6;feedback;Feedback;]"
 				.. "button_exit[1,6.9;2,0.8;quit;Cancel]"
 				.. "button[3.4,6.9;2,0.8;submit;Submit]"
 		)

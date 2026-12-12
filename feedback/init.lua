@@ -9,19 +9,20 @@ local FORMNAME = modname .. ":form"
 
 local FEEDBACK_MAX_LENGTH = 10000
 local ONE_HOUR = 3600 -- in seconds
+local MAX_FEEDBACKS_PER_HOUR = 4
 
 local feedbacks_path = core.settings:get("feedback_path")
 local min_playtime = tonumber(core.settings:get("feedback_min_playtime")) or 0
 
--- Players may send two feedbacks: one initial message and one optional
--- follow-up. A new window starts once the last message is more than an hour
--- old. The state is in memory only, so a server restart clears it.
+-- Players may send up to MAX_FEEDBACKS_PER_HOUR feedbacks within a rolling
+-- one hour window. A new window starts once the first message is more than an
+-- hour old. The state is in memory only, so a server restart clears it.
 --- @type { [PlayerName]: number }
-local last_feedback_times = {}
+local window_start_times = {}
 
--- Whether the player already used the follow-up slot in the current window.
---- @type { [PlayerName]: boolean }
-local used_followup_feedback = {}
+-- How many feedbacks the player already sent in the current window.
+--- @type { [PlayerName]: number }
+local feedback_counts = {}
 
 --- @param pname PlayerName
 --- @return boolean, ("muted" | "playtime" | "ratelimit")?
@@ -34,12 +35,12 @@ local function can_send_feedback(pname)
 		return false, "playtime"
 	end
 
-	local timestamp = last_feedback_times[pname]
-	if timestamp == nil or os.time() - timestamp > ONE_HOUR then
-		used_followup_feedback[pname] = nil
+	local started = window_start_times[pname]
+	if started == nil or os.time() - started > ONE_HOUR then
+		feedback_counts[pname] = nil
 		return true
 	end
-	if used_followup_feedback[pname] then
+	if (feedback_counts[pname] or 0) >= MAX_FEEDBACKS_PER_HOUR then
 		return false, "ratelimit"
 	end
 	return true
@@ -100,13 +101,13 @@ local function record_feedback(pname, feedback)
 	end
 
 	local now = os.time()
-	local last = last_feedback_times[pname]
-	if last ~= nil and now - last <= ONE_HOUR then
-		used_followup_feedback[pname] = true
+	local started = window_start_times[pname]
+	if started == nil or now - started > ONE_HOUR then
+		window_start_times[pname] = now
+		feedback_counts[pname] = 1
 	else
-		used_followup_feedback[pname] = nil
+		feedback_counts[pname] = (feedback_counts[pname] or 0) + 1
 	end
-	last_feedback_times[pname] = now
 
 	return true
 end
@@ -119,7 +120,8 @@ local function feedback_error_message(reason)
 	elseif reason == "playtime" then
 		return S("You don't have enough playtime to send feedback")
 	elseif reason == "ratelimit" then
-		return S("You can send at most 2 feedbacks per hour")
+		return S("You can send at most @1 feedbacks per hour",
+			tostring(MAX_FEEDBACKS_PER_HOUR))
 	elseif reason == "length" then
 		return S("Your feedback is too long. Maximum length is @1",
 			tostring(FEEDBACK_MAX_LENGTH))
@@ -147,10 +149,10 @@ core.register_chatcommand("feedback", {
 			pname,
 			FORMNAME,
 			"formspec_version[4]size[6.6,8]"
-				.. "box[0,0;6.6,8;#000000BB]"
-				.. "textarea[0.2,0.6;6,6;feedback;Feedback;]"
-				.. "button_exit[1,6.9;2,0.8;quit;Cancel]"
-				.. "button[3.4,6.9;2,0.8;submit;Submit]"
+			.. "box[0,0;6.6,8;#000000BB]"
+			.. "textarea[0.2,0.6;6,6;feedback;Feedback;]"
+			.. "button_exit[1,6.9;2,0.8;quit;Cancel]"
+			.. "button[3.4,6.9;2,0.8;submit;Submit]"
 		)
 		return true
 	end,

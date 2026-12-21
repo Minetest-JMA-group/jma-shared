@@ -32,9 +32,64 @@ local formspec = "formspec_version[7]"
 	.. "no_prepend[]"
 	.. "hypertext[0,0;12,3;hypertext;<global valign=middle><center><b>%s</b>\n%s</center>]"
 
-function server_restart.request_restart(playername, time)
+if core.global_exists("server_shield") then
+	server_shield.log.register_template("server_restart_notice", {
+		detailed_text = "[server_restart]: Server restart scheduled by **%s**\n" ..
+			"Reason: %s\n" ..
+			"Countdown: %s\n" ..
+			"Players online: %d\n" ..
+			"Target player count: %s\n" ..
+			"Server uptime: %s",
+		args = function(ctx)
+			return {
+				ctx.requested_by,
+				ctx.reason,
+				ctx.countdown,
+				ctx.players_online,
+				ctx.target_players,
+				ctx.uptime,
+			}
+		end,
+		target = {"discord", "xmpp", "log"},
+		discord_channel = "alert_admin",
+		include_extra = false,
+		cooldown = 0,
+	})
+
+	server_shield.log.register_template("server_started", {
+		detailed_text = "[server_restart]: Server started.",
+		target = {"discord", "xmpp", "log"},
+		discord_channel = "alert_admin",
+		include_extra = false,
+		cooldown = 0,
+	})
+
+	core.register_on_mods_loaded(function()
+		server_shield.log.send("server_started", {})
+	end)
+end
+
+local function notify_restart(requested_by, reason, delay, target_players)
+	if not core.global_exists("server_shield") then
+		return
+	end
+
+	server_shield.log.send("server_restart_notice", {
+		player = requested_by,
+		requested_by = requested_by or "unknown",
+		reason = reason or "unknown",
+		countdown = algorithms.time_to_string(delay or 0),
+		players_online = #core.get_connected_players(),
+		target_players = target_players and target_players or "unlimited",
+		uptime = algorithms.time_to_string(core.get_server_uptime()),
+	})
+end
+
+function server_restart.request_restart(playername, time, reason, target_players)
     local requestedby_msg = "Restart requested by " .. playername
     core.log("action", "[server_restart]: " .. requestedby_msg)
+
+	notify_restart(playername, reason, time, target_players)
 
 	if time == 0 then
 		do_restart()
@@ -57,7 +112,7 @@ core.register_chatcommand("restart", {
 	privs = {dev = true},
 	func = function(name, param)
 		local time = tonumber(param) or 0
-		server_restart.request_restart(name, time)
+		server_restart.request_restart(name, time, "manual (/restart)")
 		return true, "Ok"
 	end
 })
@@ -124,7 +179,8 @@ if not core.global_exists("ctf_modebase") then
 		if restart_max_players then
 			local players = core.get_connected_players()
 			if restart_max_players >= #players then
-				server_restart.request_restart(requested_by, 3)
+				server_restart.request_restart(requested_by, 3,
+					"queued /qrestart: players online <= " .. restart_max_players, restart_max_players)
 			end
 		end
 	end)
@@ -173,13 +229,15 @@ core.register_chatcommand("qcancel", {
 
 ctf_api.register_on_match_end(function()
 	if ctf_modebase.restart_on_next_match then
-		server_restart.request_restart(requested_by, 3)
+		server_restart.request_restart(requested_by, 3,
+			"queued /qrestart: restart after match end")
 	end
 
 	if restart_max_players then
 		local players = core.get_connected_players()
 		if restart_max_players >= #players then
-			server_restart.request_restart(requested_by, 3)
+			server_restart.request_restart(requested_by, 3,
+				"queued /qrestart: players online <= " .. restart_max_players, restart_max_players)
 		else
 			core.log("[server_restart]: Not restarting yet")
 		end
@@ -190,7 +248,8 @@ core.register_on_leaveplayer(function(ObjectRef, timed_out)
 	if restart_max_players then
 		local players = core.get_connected_players()
 		if restart_max_players <= 0 and #players <= 0 then
-			server_restart.request_restart(requested_by, 3)
+			server_restart.request_restart(requested_by, 3,
+				"queued /qrestart: no players online")
 		end
 	end
 end)

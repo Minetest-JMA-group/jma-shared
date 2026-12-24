@@ -168,7 +168,7 @@ core.register_on_player_receive_fields(function(player, formname, fields)
 
 	local pname = player:get_player_name()
 	local feedback = fields.feedback or ""
-	if feedback == "" then
+	if feedback:trim() == "" then
 		core.chat_send_player(pname, S("Please enter some feedback."))
 		return true
 	end

@@ -21,9 +21,13 @@ end
 function jma_greeter.get_base_formspec(def)
 	local size = def.size
 	local title = def.title_override or string.format("%s — %s", game_title, def.title)
+	local background_box = def.box_color
+		and string.format("box[0,0;%f,%f;%s]", size.x, size.y, def.box_color)
+		or ""
 	return "formspec_version[7]"
 	.. string.format("size[%f,%f]", size.x, size.y)
 	.. "bgcolor[#00000000;false]"
+	.. background_box
 	.. string.format("box[0,0;%f,0.7;%s]", size.x, def.bar_color or "#2d42fc")
 	.. string.format(
 		"hypertext[0,0;%f,0.7;title;<global align=center valign=middle><b>%s</b>]",
